@@ -1,0 +1,134 @@
+name: Build LuminaPro Camera APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Test & Build Signed APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -d "$SDK_ROOT" ]; then
+            mkdir -p "$SDK_ROOT/licenses"
+            printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" > "$SDK_ROOT/licenses/android-sdk-license"
+            printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
+            printf "\n33b6a2b64607f11b759f320ef9dff4ae5c47d97a\n" > "$SDK_ROOT/licenses/google-gdk-license"
+            SDKMANAGER=$(find "$SDK_ROOT" -maxdepth 4 -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+            if [ -n "$SDKMANAGER" ]; then
+              yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            fi
+          fi
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore cached signing keystore
+        uses: actions/cache@v4
+        with:
+          path: debug.keystore
+          key: luminapro-signing-keystore-v1
+
+      - name: Ensure permanent app signing keystore
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          if [ -n "$SECRET_KEYSTORE_B64" ]; then
+            echo "$SECRET_KEYSTORE_B64" | tr -d '\r\n' | base64 -d > debug.keystore
+            echo "Permanent keystore restored from GitHub Secret DEBUG_KEYSTORE_BASE64."
+          elif [ -f "debug.keystore.base64" ]; then
+            tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Permanent keystore restored from debug.keystore.base64."
+          elif [ -f "debug.keystore" ]; then
+            echo "Permanent keystore restored from GitHub Actions cache."
+          else
+            echo "Generating LuminaPro Camera signing keystore (cached for consistent future updates)..."
+            keytool -genkeypair -noprompt \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Takluu Mindaa, OU=Mobile, O=LuminaPro Camera, L=Addis Ababa, C=ET"
+          fi
+
+      - name: Ensure .env.example placeholder and Gradle wrapper permissions
+        shell: bash
+        run: |
+          [ -f ".env.example" ] || touch .env.example
+          chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Build consistently signed APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Prepare APK artifact
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/LuminaPro-Camera-v1.0.${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/LuminaPro-Camera-latest.apk"
+
+      - name: Build optional Release APK (when release secrets are configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+        shell: bash
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$KEYSTORE_PATH"
+            ./gradlew assembleRelease --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk "dist/LuminaPro-Camera-release-v1.0.${{ github.run_number }}.apk"
+          else
+            echo "Release signing secrets not set; skipping optional release build."
+          fi
+
+      - name: Upload APK build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LuminaPro-Camera-APK-v1.0.${{ github.run_number }}
+          path: dist/*.apk
+          retention-days: 90
+
+      - name: Publish GitHub Release with APK
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          name: LuminaPro Camera v1.0.${{ github.run_number }}
+          body: |
+            LuminaPro Camera Android APK (Build #${{ github.run_number }})
+            - Signed consistently for seamless in-place updates.
+            - Developer: Takluu Mindaa (0905258463 / taklishmindaa767@gmail.com)
+          files: dist/LuminaPro-Camera-v1.0.${{ github.run_number }}.apk
+          generate_release_notes: false
