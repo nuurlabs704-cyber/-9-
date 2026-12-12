@@ -1,0 +1,6 @@
+{
+  "name": "LuminaPro Camera",
+  "description": "Pro DSLR-style camera, video, live audio meter, time-lapse, and photo enhancement studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

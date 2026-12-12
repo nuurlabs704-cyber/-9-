@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">LuminaPro</string>
+    <string name="permission_camera_title">Camera Access Required</string>
+    <string name="permission_camera_subtitle">LuminaPro needs camera permission to power the live Pro viewfinder, 3-frame HD capture, Portrait Bokeh, and Time-Lapse.</string>
+    <string name="permission_audio_subtitle">Microphone permission enables Pro Video recording with the live dB audio meter.</string>
+    <string name="grant_camera_access">Enable Camera &amp; Audio</string>
+    <string name="open_settings">Open App Settings</string>
+    <string name="mode_photo">PHOTO</string>
+    <string name="mode_portrait">PORTRAIT</string>
+    <string name="mode_night">NIGHT</string>
+    <string name="mode_doc">DOC / ID</string>
+    <string name="mode_pro">PRO</string>
+    <string name="mode_video">VIDEO</string>
+    <string name="mode_timelapse">TIMELAPSE</string>
+    <string name="studio_title">LuminaPro Studio</string>
+    <string name="features_hub_title">30 Pro Capabilities</string>
+    <string name="capture_saved_jpeg">Saved 100% Max Quality JPEG</string>
+    <string name="capture_saved_png">Saved Lossless PNG</string>
+    <string name="capture_saved_video">Video saved to Movies/LuminaPro</string>
+    <string name="capture_saved_timelapse">Time-Lapse MP4 saved to Movies/LuminaPro</string>
+    <string name="ae_af_locked">AE / AF LOCK</string>
+    <string name="zebra_warning">OVEREXPOSED</string>
+    <string name="smile_ready">SMILE SHUTTER ARMED</string>
+    <string name="c1_saved">Saved preset to C1</string>
+    <string name="c2_saved">Saved preset to C2</string>
+</resources>
